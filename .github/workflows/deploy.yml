@@ -7,9 +7,33 @@ on:
     workflow_dispatch:
 
 jobs:
+    test:
+        name: Run Tests
+        runs-on: ubuntu-latest
+        env:
+            TESTING: true
+        steps:
+            - name: Checkout Repository
+              uses: actions/checkout@v2
+
+            - name: Setup Python
+              uses: actions/setup-python@v4
+              with:
+                  python-version: "3.9"
+
+            - name: Setup Python Virtual Environment
+              run: python -m venv python3-virtualenv
+
+            - name: Install Dependencies
+              run: python3-virtualenv/bin/pip install -r requirements.txt
+
+            - name: Run Tests
+              run: ./run_test.sh
+
     deploy:
         name: "Deploy to VPS"
         runs-on: ubuntu-latest
+        needs: test
         steps:
             - name: Configure SSH
               run: |
@@ -28,3 +52,20 @@ jobs:
 
             - name: Deploy site
               run: ssh my-vps '~/redeploy-site.sh'
+
+            - name: Print Container Status
+              run: ssh my-vps 'cd ${{ secrets.PROJECT_ROOT }} && docker compose -f docker-compose.prod.yml ps'
+
+            - name: Discord Notification - Success
+              if: success()
+              run: |
+                  curl -s -X POST "${{ secrets.DISCORD_WEBHOOK }}" \
+                    -H "Content-Type: application/json" \
+                    -d '{"content": "🚀 **Deployment Successful!** All tests passed and site updated at https://hope-pe-portfolio.duckdns.org"}'
+
+            - name: Discord Notification - Failure
+              if: failure()
+              run: |
+                  curl -s -X POST "${{ secrets.DISCORD_WEBHOOK }}" \
+                    -H "Content-Type: application/json" \
+                    -d '{"content": "🚨 **Deployment Failed!** Check GitHub Actions workflow run logs for details."}'
