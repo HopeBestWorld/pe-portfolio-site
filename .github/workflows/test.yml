@@ -8,7 +8,7 @@ on:
             - main
 jobs:
     test:
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04 # setup-python publishes Python 3.9 builds for this runner.
         name: Run Tests
         env:
             TESTING: true
